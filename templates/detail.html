@@ -1,0 +1,17 @@
+<h2>Detail Kode Kegiatan: {{ kode }}</h2>
+
+{{ table|safe }}
+
+<h3>Download</h3>
+<a href="/download/{{ excel }}">Excel</a><br>
+<a href="/download/{{ word }}">Word</a><br>
+<a href="/download/{{ pdf }}">PDF</a>
+
+<h3>Dokumen</h3>
+<ul>
+{% for d in dokumen %}
+<li><a href="/download/{{ d }}">{{ d }}</a></li>
+{% endfor %}
+</ul>
+
+<a href="/">Kembali</a>

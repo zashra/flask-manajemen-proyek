@@ -1,0 +1,8 @@
+flask
+pandas
+gunicorn
+openpyxl
+python-docx
+reportlab
+werkzeug
+gunicorn

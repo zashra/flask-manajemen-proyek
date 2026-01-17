@@ -1,0 +1,34 @@
+<h2>Upload Excel</h2>
+<form action="/upload" method="post" enctype="multipart/form-data">
+    <input type="file" name="file">
+    <button>Upload</button>
+</form>
+
+<hr>
+
+<h3>Cari No Proyek / Kode Kegiatan</h3>
+<input 
+    type="text" 
+    id="searchInput" 
+    placeholder="Ketik No Proyek..."
+    style="width:300px; padding:8px; text-align:center;"
+>
+
+<ul id="projectList">
+{% for p in projects %}
+<li><a href="/detail/{{ p }}">{{ p }}</a></li>
+{% endfor %}
+</ul>
+
+<script>
+const searchInput = document.getElementById("searchInput");
+const listItems = document.querySelectorAll("#projectList li");
+
+searchInput.addEventListener("keyup", function () {
+    const filter = searchInput.value.toLowerCase();
+    listItems.forEach(li => {
+        const text = li.innerText.toLowerCase();
+        li.style.display = text.includes(filter) ? "" : "none";
+    });
+});
+</script>
