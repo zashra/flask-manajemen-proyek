@@ -21,7 +21,7 @@ OUTPUT_FOLDER = os.path.join(BASE_DIR, "uploads", "hasil_excel")
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 os.makedirs(OUTPUT_FOLDER, exist_ok=True)
 
-# GLOBAL DATA (PENTING)
+# GLOBAL DATA
 df_global = None
 kolom_kode = None
 
@@ -62,8 +62,8 @@ def upload():
     path = os.path.join(UPLOAD_FOLDER, file.filename)
     file.save(path)
 
-    # DETEKSI HEADER
     df_raw = pd.read_excel(path, header=None)
+
     header_row = None
     for i, row in df_raw.iterrows():
         if row.notna().sum() >= 2:
@@ -75,15 +75,12 @@ def upload():
 
     df = pd.read_excel(path, header=header_row)
 
-    # SIMPAN KE GLOBAL (INI YANG WAJIB)
-    df_global = df
-
-    # BERSIHKAN DATA
-    df = df.replace(r'^\\s*$', pd.NA, regex=True)
+    df = df.replace(r'^\s*$', pd.NA, regex=True)
     df = df.dropna(axis=1, how="all")
     df = df.loc[:, df.notna().sum() > 1]
 
-    # CARI KOLOM KODE
+    df_global = df
+
     kolom_kode = next(
         (
             col for col in df.columns
@@ -152,10 +149,11 @@ def buat_pdf(data, kode):
     style.fontSize = 8
 
     table_data = [[Paragraph(str(c), style) for c in data.columns]]
+
     for _, row in data.iterrows():
-        table_data.append([
-            Paragraph(format_nominal(v), style) for v in row
-        ])
+        table_data.append(
+            [Paragraph(format_nominal(v), style) for v in row]
+        )
 
     table = Table(table_data, repeatRows=1)
     table.setStyle(TableStyle([
@@ -183,25 +181,25 @@ def detail(kode):
         return f"Data dengan kode {kode} tidak ditemukan"
 
     excel_path = os.path.join(OUTPUT_FOLDER, f"{kode}.xlsx")
+
     with pd.ExcelWriter(excel_path, engine="openpyxl") as writer:
-     data.to_excel(writer, index=False, sheet_name="Data")
-    ws = writer.sheets["Data"]
+        data.to_excel(writer, index=False, sheet_name="Data")
+        ws = writer.sheets["Data"]
 
-    for idx, col in enumerate(data.columns, 1):
-        max_len = max(
-            data[col].fillna("").astype(str).map(len).max(),
-            len(str(col))
-        )
-        ws.column_dimensions[get_column_letter(idx)].width = max_len + 4
-
+        for idx, col in enumerate(data.columns, 1):
+            series_str = data[col].fillna("").astype(str)
+            max_len = max(series_str.map(len).max(), len(str(col)))
+            ws.column_dimensions[get_column_letter(idx)].width = max_len + 4
 
     word_path = buat_word(data, kode)
     pdf_path = buat_pdf(data, kode)
 
+    table_html = data.apply(lambda c: c.map(format_nominal)).to_html(index=False)
+
     return render_template(
         "detail.html",
         kode=kode,
-        table=data.apply(lambda col: col.map(format_nominal)).to_html(index=False),
+        table=table_html,
         excel=os.path.basename(excel_path),
         word=os.path.basename(word_path),
         pdf=os.path.basename(pdf_path)
