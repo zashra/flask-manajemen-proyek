@@ -7,21 +7,23 @@ from reportlab.lib.pagesizes import A4, landscape
 from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph
 from reportlab.lib import colors
 from reportlab.lib.styles import getSampleStyleSheet
-
 from openpyxl.utils import get_column_letter
 
 app = Flask(__name__)
 
 # ===============================
-# PATH (AMAN UNTUK RAILWAY)
+# PATH
 # ===============================
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 UPLOAD_FOLDER = os.path.join(BASE_DIR, "uploads", "excel")
 OUTPUT_FOLDER = os.path.join(BASE_DIR, "uploads", "hasil_excel")
-LAST_UPLOAD_FILE = os.path.join(BASE_DIR, "last_upload.txt")
 
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 os.makedirs(OUTPUT_FOLDER, exist_ok=True)
+
+# GLOBAL DATA (PENTING)
+df_global = None
+kolom_kode = None
 
 # ===============================
 # FORMAT NOMINAL
@@ -51,6 +53,8 @@ def index():
 # ===============================
 @app.route("/upload", methods=["POST"])
 def upload():
+    global df_global, kolom_kode
+
     file = request.files.get("file")
     if not file:
         return "File tidak ditemukan"
@@ -58,13 +62,8 @@ def upload():
     path = os.path.join(UPLOAD_FOLDER, file.filename)
     file.save(path)
 
-    # simpan path excel terakhir (AMAN DI RAILWAY)
-    with open(LAST_UPLOAD_FILE, "w") as f:
-        f.write(path)
-
-    # deteksi header
+    # DETEKSI HEADER
     df_raw = pd.read_excel(path, header=None)
-
     header_row = None
     for i, row in df_raw.iterrows():
         if row.notna().sum() >= 2:
@@ -76,12 +75,15 @@ def upload():
 
     df = pd.read_excel(path, header=header_row)
 
-    # bersihkan data
-    df = df.replace(r'^\s*$', pd.NA, regex=True)
+    # SIMPAN KE GLOBAL (INI YANG WAJIB)
+    df_global = df
+
+    # BERSIHKAN DATA
+    df = df.replace(r'^\\s*$', pd.NA, regex=True)
     df = df.dropna(axis=1, how="all")
     df = df.loc[:, df.notna().sum() > 1]
 
-    # cari kolom kode kegiatan
+    # CARI KOLOM KODE
     kolom_kode = next(
         (
             col for col in df.columns
@@ -105,7 +107,7 @@ def upload():
     return render_template(
         "index.html",
         projects=kode_list,
-        message="Tidak ada proyek baru yang ditemukan" if not kode_list else None
+        message=None if kode_list else "Tidak ada proyek ditemukan"
     )
 
 # ===============================
@@ -150,17 +152,15 @@ def buat_pdf(data, kode):
     style.fontSize = 8
 
     table_data = [[Paragraph(str(c), style) for c in data.columns]]
-
     for _, row in data.iterrows():
-        table_data.append(
-            [Paragraph(format_nominal(v), style) for v in row]
-        )
+        table_data.append([
+            Paragraph(format_nominal(v), style) for v in row
+        ])
 
     table = Table(table_data, repeatRows=1)
     table.setStyle(TableStyle([
         ('GRID', (0,0), (-1,-1), 0.5, colors.black),
         ('BACKGROUND', (0,0), (-1,0), colors.lightgrey),
-        ('VALIGN', (0,0), (-1,-1), 'TOP'),
     ]))
 
     title = Paragraph(f"Data Kode Kegiatan: {kode}", styles["Heading2"])
@@ -169,70 +169,31 @@ def buat_pdf(data, kode):
     return path
 
 # ===============================
-# DETAIL DATA (TANPA GLOBAL VARIABLE)
+# DETAIL DATA
 # ===============================
 @app.route("/detail/<kode>")
 def detail(kode):
+    global df_global, kolom_kode
 
-    if not os.path.exists(LAST_UPLOAD_FILE):
-        return "Data belum diupload. Silakan upload file Excel terlebih dahulu."
+    if df_global is None or kolom_kode is None:
+        return "Data belum diupload. Silakan upload ulang."
 
-    with open(LAST_UPLOAD_FILE) as f:
-        excel_path = f.read().strip()
-
-    if not os.path.exists(excel_path):
-        return "File Excel tidak ditemukan. Silakan upload ulang."
-
-    # baca ulang excel
-    df_raw = pd.read_excel(excel_path, header=None)
-
-    header_row = None
-    for i, row in df_raw.iterrows():
-        if row.notna().sum() >= 2:
-            header_row = i
-            break
-
-    if header_row is None:
-        return "Header tidak ditemukan"
-
-    df = pd.read_excel(excel_path, header=header_row)
-
-    df = df.replace(r'^\s*$', pd.NA, regex=True)
-    df = df.dropna(axis=1, how="all")
-    df = df.loc[:, df.notna().sum() > 1]
-
-    kolom_kode = next(
-        (
-            col for col in df.columns
-            if "kode kegiatan" in str(col).lower()
-            or "kode keg" in str(col).lower()
-        ),
-        None
-    )
-
-    if kolom_kode is None:
-        return "Kolom Kode Kegiatan tidak ditemukan"
-
-    data = df[df[kolom_kode].astype(str) == kode]
-
+    data = df_global[df_global[kolom_kode].astype(str) == kode]
     if data.empty:
         return f"Data dengan kode {kode} tidak ditemukan"
 
-    data = data.dropna(axis=1, how="all")
+    excel_path = os.path.join(OUTPUT_FOLDER, f"{kode}.xlsx")
+    with pd.ExcelWriter(excel_path, engine="openpyxl") as writer:
+     data.to_excel(writer, index=False, sheet_name="Data")
+    ws = writer.sheets["Data"]
 
-    # export excel
-    excel_out = os.path.join(OUTPUT_FOLDER, f"{kode}.xlsx")
+    for idx, col in enumerate(data.columns, 1):
+        max_len = max(
+            data[col].fillna("").astype(str).map(len).max(),
+            len(str(col))
+        )
+        ws.column_dimensions[get_column_letter(idx)].width = max_len + 4
 
-    with pd.ExcelWriter(excel_out, engine="openpyxl") as writer:
-        data.to_excel(writer, index=False, sheet_name="Data")
-        ws = writer.sheets["Data"]
-
-        for idx, col in enumerate(data.columns, 1):
-            max_len = max(
-                data[col].astype(str).map(len).max(),
-                len(str(col))
-            )
-            ws.column_dimensions[get_column_letter(idx)].width = max_len + 4
 
     word_path = buat_word(data, kode)
     pdf_path = buat_pdf(data, kode)
@@ -240,14 +201,14 @@ def detail(kode):
     return render_template(
         "detail.html",
         kode=kode,
-        table=data.applymap(format_nominal).to_html(index=False),
-        excel=os.path.basename(excel_out),
+        table=data.apply(lambda col: col.map(format_nominal)).to_html(index=False),
+        excel=os.path.basename(excel_path),
         word=os.path.basename(word_path),
         pdf=os.path.basename(pdf_path)
     )
 
 # ===============================
-# DOWNLOAD FILE
+# DOWNLOAD
 # ===============================
 @app.route("/download/<filename>")
 def download(filename):
@@ -256,8 +217,5 @@ def download(filename):
         return send_file(path, as_attachment=True)
     return "File tidak ditemukan"
 
-# ===============================
-# RUN LOCAL
-# ===============================
 if __name__ == "__main__":
     app.run()
