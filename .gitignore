@@ -1,0 +1,11 @@
+uploads/*
+!uploads/excel/
+!uploads/hasil_excel/
+uploads/excel/*
+uploads/hasil_excel/*
+!uploads/excel/.gitkeep
+!uploads/hasil_excel/.gitkeep
+
+__pycache__/
+*.pyc
+database.db

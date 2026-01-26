@@ -1,0 +1,109 @@
+body {
+    font-family: Arial, sans-serif;
+    background: linear-gradient(135deg, #0a4d8c, #1e88e5);
+    margin: 0;
+    padding: 0;
+}
+
+.container {
+    max-width: 1100px;
+    margin: 40px auto;
+    background: #ffffff;
+    padding: 30px;
+    border-radius: 14px;
+    box-shadow: 0 15px 40px rgba(0,0,0,0.2);
+}
+
+h1, h2 {
+    color: #0f4c75;
+}
+
+.upload-box {
+    border: 2px dashed #0f4c75;
+    padding: 30px;
+    text-align: center;
+    border-radius: 12px;
+    background: #f4f9ff;
+}
+
+button {
+    background: linear-gradient(135deg, #0f4c75, #3282b8);
+    color: white;
+    border: none;
+    padding: 12px 24px;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.list {
+    margin-top: 30px;
+}
+
+.search-box {
+    width: 100%;
+    padding: 12px;
+    margin-bottom: 15px;
+    border-radius: 8px;
+    border: 1px solid #ccc;
+}
+
+.kode-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.kode-item {
+    background: #f0f6ff;
+    border-radius: 8px;
+    min-width: 180px;
+    text-align: center;
+}
+
+.kode-item a {
+    display: block;
+    padding: 14px;
+    text-decoration: none;
+    color: #0f4c75;
+    font-weight: 600;
+}
+
+.kode-item:hover {
+    background: #dcecff;
+}
+
+.alert {
+    padding: 14px;
+    background: #e3f2fd;
+    border-left: 6px solid #0f4c75;
+    margin-bottom: 20px;
+    border-radius: 6px;
+}
+
+.table-container {
+    overflow-x: auto;
+    margin-top: 20px;
+}
+
+table {
+    border-collapse: collapse;
+    width: 100%;
+}
+
+th {
+    background: #0f4c75;
+    color: white;
+    padding: 10px;
+}
+
+td {
+    padding: 8px;
+    border-bottom: 1px solid #ddd;
+}
+
+.actions a {
+    margin-right: 15px;
+    font-weight: bold;
+    color: #0f4c75;
+    text-decoration: none;
+}

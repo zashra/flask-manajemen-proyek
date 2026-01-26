@@ -1,17 +1,27 @@
-<h2>Detail Kode Kegiatan: {{ kode }}</h2>
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <title>Detail {{ kode }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
 
-{{ table|safe }}
+<div class="container">
+    <h1>📄 Detail Kode Kegiatan</h1>
+    <p class="kode-title">{{ kode }}</p>
 
-<h3>Download</h3>
-<a href="/download/{{ excel }}">Excel</a><br>
-<a href="/download/{{ word }}">Word</a><br>
-<a href="/download/{{ pdf }}">PDF</a>
+    <div class="actions">
+        <a class="btn" href="/download/{{ excel }}">⬇ Excel</a>
+        <a class="btn" href="/download/{{ word }}">⬇ Word</a>
+        <a class="btn" href="/download/{{ pdf }}">⬇ PDF</a>
+        <a class="btn back" href="/">⬅ Kembali</a>
+    </div>
 
-<h3>Dokumen</h3>
-<ul>
-{% for d in dokumen %}
-<li><a href="/download/{{ d }}">{{ d }}</a></li>
-{% endfor %}
-</ul>
+    <div class="table-container">
+        {{ table | safe }}
+    </div>
+</div>
 
-<a href="/">Kembali</a>
+</body>
+</html>

@@ -1,34 +1,73 @@
-<h2>Upload Excel</h2>
-<form action="/upload" method="post" enctype="multipart/form-data">
-    <input type="file" name="file">
-    <button>Upload</button>
-</form>
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <title>Upload Data Kegiatan</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
 
-<hr>
+<div class="container">
+    <h1>📊 Sistem Data Kegiatan</h1>
 
-<h3>Cari No Proyek / Kode Kegiatan</h3>
-<input 
-    type="text" 
-    id="searchInput" 
-    placeholder="Ketik No Proyek..."
-    style="width:300px; padding:8px; text-align:center;"
->
+    <!-- PESAN INFO -->
+    <div class="alert">
+        {{ message if message else 'Silakan upload file Excel untuk memulai' }}
+    </div>
 
-<ul id="projectList">
-{% for p in projects %}
-<li><a href="/detail/{{ p }}">{{ p }}</a></li>
-{% endfor %}
-</ul>
+    <!-- UPLOAD -->
+    <div class="upload-box">
+        <form action="/upload" method="post" enctype="multipart/form-data">
+            <p>Upload file Excel (.xlsx)</p>
+            <input type="file" name="file" accept=".xlsx" required>
+            <br><br>
+            <button type="submit">Upload Data</button>
+        </form>
+    </div>
+
+    <!-- LIST KODE -->
+    <div class="list">
+        <h2>📌 Daftar Kode Kegiatan</h2>
+
+        <!-- SEARCH -->
+        {% if projects %}
+        <input
+            type="text"
+            id="searchInput"
+            placeholder="Cari kode kegiatan..."
+            class="search-box"
+            onkeyup="filterKode()"
+        >
+        {% endif %}
+
+        <div id="kodeList" class="kode-list">
+            {% if projects %}
+                {% for kode in projects %}
+                <div class="kode-item">
+                    <a href="/detail/{{ kode }}">{{ kode }}</a>
+                </div>
+                {% endfor %}
+            {% else %}
+                <p class="empty">Belum ada data kegiatan</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
 
 <script>
-const searchInput = document.getElementById("searchInput");
-const listItems = document.querySelectorAll("#projectList li");
+function filterKode() {
+    const input = document.getElementById("searchInput");
+    const filter = input.value.toUpperCase();
+    const list = document.getElementById("kodeList");
+    const items = list.getElementsByTagName("a");
 
-searchInput.addEventListener("keyup", function () {
-    const filter = searchInput.value.toLowerCase();
-    listItems.forEach(li => {
-        const text = li.innerText.toLowerCase();
-        li.style.display = text.includes(filter) ? "" : "none";
-    });
-});
+    for (let i = 0; i < items.length; i++) {
+        const txt = items[i].textContent || items[i].innerText;
+        items[i].parentElement.style.display =
+            txt.toUpperCase().indexOf(filter) > -1 ? "" : "none";
+    }
+}
 </script>
+
+</body>
+</ht
