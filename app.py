@@ -187,19 +187,19 @@ def detail(kode):
         ws = writer.sheets["Data"]
 
         for idx, col in enumerate(data.columns, 1):
-            series_str = data[col].fillna("").astype(str)
-            max_len = max(series_str.map(len).max(), len(str(col)))
+            max_len = max(
+                data[col].fillna("").astype(str).map(len).max(),
+                len(str(col))
+            )
             ws.column_dimensions[get_column_letter(idx)].width = max_len + 4
 
     word_path = buat_word(data, kode)
     pdf_path = buat_pdf(data, kode)
 
-    table_html = data.apply(lambda c: c.map(format_nominal)).to_html(index=False)
-
     return render_template(
         "detail.html",
         kode=kode,
-        table=table_html,
+        table=data.apply(lambda col: col.map(format_nominal)).to_html(index=False),
         excel=os.path.basename(excel_path),
         word=os.path.basename(word_path),
         pdf=os.path.basename(pdf_path)
