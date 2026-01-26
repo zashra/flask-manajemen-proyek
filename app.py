@@ -13,18 +13,15 @@ from openpyxl.utils import get_column_letter
 app = Flask(__name__)
 
 # ===============================
-# PATH
+# PATH (AMAN UNTUK RAILWAY)
 # ===============================
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-
 UPLOAD_FOLDER = os.path.join(BASE_DIR, "uploads", "excel")
 OUTPUT_FOLDER = os.path.join(BASE_DIR, "uploads", "hasil_excel")
+LAST_UPLOAD_FILE = os.path.join(BASE_DIR, "last_upload.txt")
 
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 os.makedirs(OUTPUT_FOLDER, exist_ok=True)
-
-df_global = None
-kolom_kode = None
 
 # ===============================
 # FORMAT NOMINAL
@@ -38,6 +35,9 @@ def format_nominal(val):
     except:
         return str(val)
 
+# ===============================
+# HALAMAN INDEX
+# ===============================
 @app.route("/")
 def index():
     return render_template(
@@ -47,17 +47,10 @@ def index():
     )
 
 # ===============================
-# HALAMAN UTAMA
-# ===============================
-
-
-# ===============================
 # UPLOAD EXCEL
 # ===============================
 @app.route("/upload", methods=["POST"])
 def upload():
-    global df_global, kolom_kode
-
     file = request.files.get("file")
     if not file:
         return "File tidak ditemukan"
@@ -65,9 +58,11 @@ def upload():
     path = os.path.join(UPLOAD_FOLDER, file.filename)
     file.save(path)
 
-    # ===============================
-    # DETEKSI HEADER
-    # ===============================
+    # simpan path excel terakhir (AMAN DI RAILWAY)
+    with open(LAST_UPLOAD_FILE, "w") as f:
+        f.write(path)
+
+    # deteksi header
     df_raw = pd.read_excel(path, header=None)
 
     header_row = None
@@ -86,9 +81,7 @@ def upload():
     df = df.dropna(axis=1, how="all")
     df = df.loc[:, df.notna().sum() > 1]
 
-    # ===============================
-    # CARI KOLOM KODE KEGIATAN
-    # ===============================
+    # cari kolom kode kegiatan
     kolom_kode = next(
         (
             col for col in df.columns
@@ -101,8 +94,6 @@ def upload():
     if kolom_kode is None:
         return "Kolom Kode Kegiatan tidak ditemukan"
 
-    df_global = df
-
     kode_list = (
         df[kolom_kode]
         .dropna()
@@ -111,20 +102,11 @@ def upload():
         .tolist()
     )
 
-    # if not kode_list:
-    #     return render_template(
-    #         "index.html",
-    #         projects=[],
-    #         message="Tidak ada proyek baru yang ditemukan"
-    #     )
-        
     return render_template(
-    "index.html",
-    projects=kode_list,
-    message="Tidak ada proyek baru yang ditemukan" if not kode_list else None
-)
-
-
+        "index.html",
+        projects=kode_list,
+        message="Tidak ada proyek baru yang ditemukan" if not kode_list else None
+    )
 
 # ===============================
 # EXPORT WORD
@@ -137,11 +119,9 @@ def buat_word(data, kode):
     table = doc.add_table(rows=1, cols=len(data.columns))
     table.style = "Table Grid"
 
-    # header
     for i, col in enumerate(data.columns):
         table.rows[0].cells[i].text = str(col)
 
-    # data
     for _, row in data.iterrows():
         cells = table.add_row().cells
         for i, val in enumerate(row):
@@ -151,7 +131,7 @@ def buat_word(data, kode):
     return path
 
 # ===============================
-# EXPORT PDF (LANDSCAPE)
+# EXPORT PDF
 # ===============================
 def buat_pdf(data, kode):
     path = os.path.join(OUTPUT_FOLDER, f"{kode}.pdf")
@@ -189,31 +169,61 @@ def buat_pdf(data, kode):
     return path
 
 # ===============================
-# DETAIL DATA
+# DETAIL DATA (TANPA GLOBAL VARIABLE)
 # ===============================
 @app.route("/detail/<kode>")
 def detail(kode):
-    global df_global, kolom_kode
 
-    # ===============================
-    # PENGAMAN (WAJIB DI RAILWAY)
-    # ===============================
-    if df_global is None or kolom_kode is None:
+    if not os.path.exists(LAST_UPLOAD_FILE):
         return "Data belum diupload. Silakan upload file Excel terlebih dahulu."
 
-    data = df_global[df_global[kolom_kode].astype(str) == kode]
+    with open(LAST_UPLOAD_FILE) as f:
+        excel_path = f.read().strip()
+
+    if not os.path.exists(excel_path):
+        return "File Excel tidak ditemukan. Silakan upload ulang."
+
+    # baca ulang excel
+    df_raw = pd.read_excel(excel_path, header=None)
+
+    header_row = None
+    for i, row in df_raw.iterrows():
+        if row.notna().sum() >= 2:
+            header_row = i
+            break
+
+    if header_row is None:
+        return "Header tidak ditemukan"
+
+    df = pd.read_excel(excel_path, header=header_row)
+
+    df = df.replace(r'^\s*$', pd.NA, regex=True)
+    df = df.dropna(axis=1, how="all")
+    df = df.loc[:, df.notna().sum() > 1]
+
+    kolom_kode = next(
+        (
+            col for col in df.columns
+            if "kode kegiatan" in str(col).lower()
+            or "kode keg" in str(col).lower()
+        ),
+        None
+    )
+
+    if kolom_kode is None:
+        return "Kolom Kode Kegiatan tidak ditemukan"
+
+    data = df[df[kolom_kode].astype(str) == kode]
 
     if data.empty:
         return f"Data dengan kode {kode} tidak ditemukan"
 
     data = data.dropna(axis=1, how="all")
 
-    # -------------------------------
-    # EXPORT EXCEL
-    # -------------------------------
-    excel_path = os.path.join(OUTPUT_FOLDER, f"{kode}.xlsx")
+    # export excel
+    excel_out = os.path.join(OUTPUT_FOLDER, f"{kode}.xlsx")
 
-    with pd.ExcelWriter(excel_path, engine="openpyxl") as writer:
+    with pd.ExcelWriter(excel_out, engine="openpyxl") as writer:
         data.to_excel(writer, index=False, sheet_name="Data")
         ws = writer.sheets["Data"]
 
@@ -224,11 +234,6 @@ def detail(kode):
             )
             ws.column_dimensions[get_column_letter(idx)].width = max_len + 4
 
-            if pd.api.types.is_datetime64_any_dtype(data[col]):
-                for cell in ws[get_column_letter(idx)][1:]:
-                    cell.number_format = "DD-MM-YYYY"
-
-    # export word & pdf
     word_path = buat_word(data, kode)
     pdf_path = buat_pdf(data, kode)
 
@@ -236,7 +241,7 @@ def detail(kode):
         "detail.html",
         kode=kode,
         table=data.applymap(format_nominal).to_html(index=False),
-        excel=os.path.basename(excel_path),
+        excel=os.path.basename(excel_out),
         word=os.path.basename(word_path),
         pdf=os.path.basename(pdf_path)
     )
@@ -252,8 +257,7 @@ def download(filename):
     return "File tidak ditemukan"
 
 # ===============================
-# RUN SERVER
+# RUN LOCAL
 # ===============================
 if __name__ == "__main__":
     app.run()
-
